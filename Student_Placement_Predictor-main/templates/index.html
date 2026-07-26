@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="A polished Flask machine learning app that predicts student placement likelihood using a trained notebook model.">
+    <meta property="og:title" content="Student Placement Predictor">
+    <meta property="og:description" content="Predict placement likelihood from academic, skill, and experience indicators.">
+    <meta property="og:type" content="website">
+    <title>Student Placement Predictor | ML Placement Insights</title>
+    <link rel="icon" href="{{ url_for('static', filename='favicon.svg') }}" type="image/svg+xml">
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+    <main class="page-shell">
+        <section class="hero">
+            <div class="hero-copy">
+                <p class="eyebrow">Placement Intelligence</p>
+                <h1>Predict student placement readiness with a trained ML model.</h1>
+                <p class="subtitle">
+                    A clean Flask interface for the completed notebook model. Add student details, run a prediction, and review the confidence score instantly.
+                </p>
+                <div class="hero-stats" aria-label="Application highlights">
+                    <div>
+                        <strong>12</strong>
+                        <span>model features</span>
+                    </div>
+                    <div>
+                        <strong>1</strong>
+                        <span>saved classifier</span>
+                    </div>
+                    <div>
+                        <strong>0</strong>
+                        <span>retraining steps</span>
+                    </div>
+                </div>
+            </div>
+            <aside class="status-panel" aria-label="Model status">
+                <div class="status-icon" aria-hidden="true">SP</div>
+                <div>
+                    <p class="panel-label">Production Preview</p>
+                    <h2>Notebook model, app-ready experience</h2>
+                    <p>Predictions are served from `model.pkl` and `preprocessor.pkl` loaded at startup.</p>
+                </div>
+            </aside>
+        </section>
+
+        <section class="app-grid">
+            <form method="post" class="form-card" novalidate>
+                <div class="section-heading">
+                    <p class="eyebrow">Input Form</p>
+                    <h2>Student Profile</h2>
+                    <p>Grouped fields make it easier to enter a complete profile without scanning one long form.</p>
+                </div>
+
+                {% if error %}
+                <div class="alert" role="alert">
+                    <strong>Check this:</strong>
+                    <span>{{ error }}</span>
+                </div>
+                {% endif %}
+
+                {% for group in field_groups %}
+                <fieldset class="form-section">
+                    <legend>
+                        <span>{{ group.title }}</span>
+                        <small>{{ group.description }}</small>
+                    </legend>
+
+                    <div class="form-grid">
+                        {% for field in group.fields %}
+                            {% if field.type == "number" %}
+                            <label class="field">
+                                <span>{{ field.label }}</span>
+                                <input
+                                    type="number"
+                                    name="{{ field.name }}"
+                                    min="{{ field.min }}"
+                                    max="{{ field.max }}"
+                                    step="{{ field.step }}"
+                                    value="{{ get_form_value(form, field.name) }}"
+                                    required
+                                >
+                            </label>
+                            {% elif field.type == "range" %}
+                            <label class="field range-field">
+                                <span>{{ field.label }}</span>
+                                <div class="range-row">
+                                    <input
+                                        type="range"
+                                        name="{{ field.name }}"
+                                        min="{{ field.min }}"
+                                        max="{{ field.max }}"
+                                        step="{{ field.step }}"
+                                        value="{{ get_form_value(form, field.name, (field.max / 2)|string) }}"
+                                        oninput="this.nextElementSibling.value = this.value"
+                                        required
+                                    >
+                                    <output>{{ get_form_value(form, field.name, (field.max / 2)|string) }}</output>
+                                </div>
+                            </label>
+                            {% elif field.type == "select" %}
+                            <label class="field">
+                                <span>{{ field.label }}</span>
+                                <select name="{{ field.name }}" required>
+                                    <option value="">Select rating</option>
+                                    {% for rating in range(field.min, field.max + 1) %}
+                                    <option value="{{ rating }}" {% if get_form_value(form, field.name) == rating|string %}selected{% endif %}>{{ rating }}</option>
+                                    {% endfor %}
+                                </select>
+                            </label>
+                            {% elif field.type == "branch" %}
+                            <label class="field">
+                                <span>{{ field.label }}</span>
+                                <select name="branch" required>
+                                    <option value="">Select branch</option>
+                                    {% for branch in branch_options %}
+                                    <option value="{{ branch }}" {% if get_form_value(form, 'branch') == branch %}selected{% endif %}>{{ branch }}</option>
+                                    {% endfor %}
+                                </select>
+                            </label>
+                            {% elif field.type == "radio" %}
+                            <div class="field">
+                                <span>{{ field.label }}</span>
+                                <div class="segmented-control">
+                                    {% for option in yes_no_options %}
+                                    <label>
+                                        <input type="radio" name="part_time_job" value="{{ option }}" {% if get_form_value(form, 'part_time_job', 'No') == option %}checked{% endif %}>
+                                        <span>{{ option }}</span>
+                                    </label>
+                                    {% endfor %}
+                                </div>
+                            </div>
+                            {% endif %}
+                        {% endfor %}
+                    </div>
+                </fieldset>
+                {% endfor %}
+
+                <button type="submit" class="predict-button">
+                    <span>Predict Placement</span>
+                    <span aria-hidden="true">&rarr;</span>
+                </button>
+            </form>
+
+            <aside class="result-card {% if result %}has-result{% endif %}">
+                {% if result %}
+                    <p class="eyebrow">Prediction</p>
+                    <div class="result-badge {% if result.is_placed %}success{% else %}warning{% endif %}">
+                        <span aria-hidden="true">{% if result.is_placed %}&check;{% else %}!{% endif %}</span>
+                        <h2>{% if result.is_placed %}Likely to be Placed{% else %}Likely Not Placed{% endif %}</h2>
+                    </div>
+
+                    {% if result.probability is not none %}
+                    <div class="confidence-block">
+                        <span>Confidence</span>
+                        <strong>{{ "%.2f"|format(result.probability * 100) }}%</strong>
+                    </div>
+                    <div class="probability-meter" aria-label="Placement probability">
+                        <span style="width: {{ result.probability * 100 }}%"></span>
+                    </div>
+                    <p class="probability-copy">Probability: {{ "%.2f"|format(result.probability * 100) }}%</p>
+                    {% endif %}
+
+                    <p class="result-note">{{ result.summary }}</p>
+                {% else %}
+                    <p class="eyebrow">Result</p>
+                    <h2>Your prediction will appear here</h2>
+                    <p class="result-note">The app validates the profile, applies the saved preprocessing, and returns a model prediction.</p>
+                    <div class="empty-state">
+                        <span></span>
+                        <span></span>
+                        <span></span>
+                    </div>
+                {% endif %}
+            </aside>
+        </section>
+    </main>
+</body>
+</html>
